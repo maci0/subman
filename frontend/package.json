@@ -21,6 +21,6 @@
     "cn": "0.5.2",
     "lucide-preact": "1.72.0",
     "preact": "11.2.0",
-    "radix-ui": "1.8.1"
+    "radix-ui": "1.8.3"
   }
 }
