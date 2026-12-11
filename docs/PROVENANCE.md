@@ -503,3 +503,9 @@ The repository owner asked to work through the open dependency pull requests. Th
 The first local Go run failed the parallel poll test after four accounts overlapped. The test now holds the provider's responses until it sees a request from each distinct account. A timeout bounds the test if a request never arrives.
 
 Verified locally with actionlint, the locked Bun install, `bun test`, `bun run build`, `go test -tags webkit2_41 ./...`, and `vnu --format text frontend/dist/index.html`.
+
+## 2026-12-11. Apply the open dependency updates
+
+The repository owner asked to work through the open pull requests. Apply setup-go and the exact direct dependency versions proposed in #13, #14, #15, #18, #20, #23, #24, #25, #26, and #27 together. Go 1.27.3 regenerated the Go checksums. Bun 1.4.4 regenerated the frontend lock with the glibc and musl metadata on the Rolldown native bindings.
+
+Verified with the frozen Bun install, six frontend tests, the production frontend build, Go tests and vet with `webkit2_41`, vnu, and actionlint. Bun audit reports the same three existing css-what findings before and after the update.
