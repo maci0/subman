@@ -495,3 +495,11 @@ The release is 0.2.0, not 0.1.3, because it adds the plan at renewal and the pri
 Verified: `go vet ./...`, `go test -race ./...` (the sandbox tests create a ruleset with the new struct), `go build -tags production,webkit2_41 .`, `bun run build` (`tsc --noEmit` on 7.0.2, then Vite 8), `bun test`, `oxlint`, `vnu --format text` on `frontend/dist/index.html`, `git diff --check`. With the built CLI, `accounts test` on the Codex account passed under Landlock.
 
 Not verified before the tag: the release workflow on the new action majors, which runs only on a tag push.
+
+## 2026-12-11. Run the test suite on pull requests
+
+The repository owner asked to work through the open dependency pull requests. Those branches had no build or test results because the only workflow ran on release tags. The CI workflow runs the locked Bun install, frontend tests and build, then the full Go suite on Ubuntu with the WebKitGTK release build tag.
+
+The first local Go run failed the parallel poll test after four accounts overlapped. The test now holds the provider's responses until it sees a request from each distinct account. A timeout bounds the test if a request never arrives.
+
+Verified locally with actionlint, the locked Bun install, `bun test`, `bun run build`, `go test -tags webkit2_41 ./...`, and `vnu --format text frontend/dist/index.html`.
