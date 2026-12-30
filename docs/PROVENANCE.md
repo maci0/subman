@@ -522,4 +522,6 @@ The repository owner asked to stop waiting for GitHub's macOS and Windows runner
 
 Evidence: v0.2.0 rebuilt on Ubuntu 24.04 with Go 1.27.3 and Bun 1.4.4 has the PE type, console subsystem, sections, imports, and build settings of the published files. The bytes differed because the Windows runners checked text files out with CRLF, and Vite copied four of them and `index.html` into the embedded page. With the same line endings the Linux builds of both programs are byte-identical to the published files. Later Windows programs therefore embed LF text, as the Linux and macOS programs do.
 
+Job times, v0.2.0 on Windows runners against a dry run of the release workflow on Linux runners: amd64 84 s and 40 s, arm64 191 s and 47 s, one run each. In v0.2.0 `publish` waited until 10 min 47 s after the tag, 6 min 48 s of that after the last Linux or Windows build. In the dry run GitHub had no arm64 Mac runner for 1 h 43 min and gave up, and `publish` had already finished with the four Linux and Windows files.
+
 Not verified: the Linux-built programs were not started on Windows.
