@@ -525,3 +525,15 @@ Evidence: v0.2.0 rebuilt on Ubuntu 24.04 with Go 1.27.3 and Bun 1.4.4 has the PE
 Job times, v0.2.0 on Windows runners against a dry run of the release workflow on Linux runners: amd64 84 s and 40 s, arm64 191 s and 47 s, one run each. In v0.2.0 `publish` waited until 10 min 48 s after the tag, 6 min 48 s of that after the last Linux or Windows build. In the dry run GitHub had no arm64 Mac runner for 1 h 43 min and gave up, and `publish` had already finished with the four Linux and Windows files.
 
 Not verified: the Linux-built programs were not started on Windows.
+
+## 2026-12-31. A macOS window without cgo
+
+The repository owner asked for the macOS programs to be built on Linux too, and accepted replacing Wails there. Wails' macOS part is Objective-C, which needs Clang and Apple's headers. `internal/window` calls AppKit and WKWebView through `github.com/ebitengine/purego` v0.11.3 instead (new dependency, Apache-2.0, no cgo). It is used on macOS when cgo is off. Linux, Windows, and macOS with cgo keep Wails, so the released macOS programs do not change yet. `internal/app` now reaches its window through an interface, and the command-line tool no longer links any window code.
+
+The page may call only the methods in `app.WindowMethods`; Wails offers every exported method of `App`. Messages from a frame or another origin are refused, the window never leaves its own page, and only http and https links reach the browser.
+
+Differences from the Wails window: the zoom button is enabled, a link in the page opens in the browser instead of inside the window, and the programs run from macOS 13 (the v0.2.0 files state macOS 15).
+
+Verified: Linux builds `darwin/arm64` and `darwin/amd64` with `CGO_ENABLED=0`; the arm64 file carries a code signature. On a `macos-15-intel` runner the Linux-built tests opened a real window and passed: calls, errors, events, a refused frame, links, minimum size, colour, copy and paste shortcuts, a cancelled file dialog, closing, and quitting. The Linux-built program started there and drew the board. On Linux: `go vet` and `go test` with `webkit2_41`, 20 s of fuzzing the message parser, `bun test`, `bun run build`, and the Wails window under Xvfb.
+
+Not verified: an Apple silicon Mac, choosing a file, a sign-in, full screen, light and dark switching, and a Mac outside CI. `docs/macos-window-check.md` lists the manual steps that come before the release build changes.
