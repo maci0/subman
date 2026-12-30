@@ -515,3 +515,11 @@ Verified with the frozen Bun install, six frontend tests, the production fronten
 The repository owner asked to move the JavaScript projects to Bun 1.5 and its built-in tools. CI, the release workflow and the README pin Bun 1.5.0, `@types/bun` is 1.5.0, and `bun run build` type checks with `bun check` instead of `tsc --noEmit`, so the `typescript` dev dependency is gone.
 
 Verified with `bun check` against `tsc` 7.0.2 (no errors from either), `bun test`, and the production frontend build on Bun 1.5.0.
+
+## 2026-12-30. Cross-compile the Windows programs on Linux
+
+The repository owner asked to stop waiting for GitHub's macOS and Windows runners. The Windows programs build with cgo off, and the Windows jobs added no icon, manifest, version resource, or signature, so both now build on `ubuntu-24.04`. macOS still builds on Mac runners, in a job of its own: `publish` releases the Linux and Windows files, and `publish-macos` adds the macOS files and then replaces `SHA256SUMS`. A failed macOS build no longer stops the Linux and Windows release. CI vets every package for Windows and the packages without a window for macOS, and links the Windows program.
+
+Evidence: v0.2.0 rebuilt on Ubuntu 24.04 with Go 1.27.3 and Bun 1.4.4 has the PE type, console subsystem, sections, imports, and build settings of the published files. The bytes differed because the Windows runners checked text files out with CRLF, and Vite copied four of them and `index.html` into the embedded page. With the same line endings the Linux builds of both programs are byte-identical to the published files. Later Windows programs therefore embed LF text, as the Linux and macOS programs do.
+
+Not verified: the Linux-built programs were not started on Windows.
