@@ -57,13 +57,14 @@ jobs:
             cgo: "1"
             tags: production,webkit2_41
             asset: subman-linux-arm64
-          - os: windows-2025
+          # Windows needs no cgo, so Go cross-compiles both programs here.
+          - os: ubuntu-24.04
             goos: windows
             goarch: amd64
             cgo: "0"
             tags: production
             asset: subman-windows-amd64.exe
-          - os: windows-11-arm
+          - os: ubuntu-24.04
             goos: windows
             goarch: arm64
             cgo: "0"
