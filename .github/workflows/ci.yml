@@ -33,3 +33,49 @@ jobs:
       - run: go test -tags webkit2_41 ./...
         env:
           GOTOOLCHAIN: local
+
+  # Type-checks the platforms this workflow has no runner for, tests included.
+  # The macOS window needs cgo, so only the packages without it are checked.
+  cross:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - goos: windows
+            goarch: amd64
+            packages: ./...
+          - goos: windows
+            goarch: arm64
+            packages: ./...
+          - goos: darwin
+            goarch: arm64
+            packages: ./internal/... ./cmd/...
+          - goos: darwin
+            goarch: amd64
+            packages: ./internal/... ./cmd/...
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - name: vet
+        env:
+          GOTOOLCHAIN: local
+          CGO_ENABLED: "0"
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+        run: go vet -tags production ${{ matrix.packages }}
+      # The window embeds frontend/dist. Its tracked index.html is enough to
+      # link the program; the release builds the real page.
+      - name: link the window
+        if: matrix.goos == 'windows'
+        env:
+          GOTOOLCHAIN: local
+          CGO_ENABLED: "0"
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+        run: go build -tags production -buildmode=pie -o "$RUNNER_TEMP/subman.exe" .
