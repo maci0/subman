@@ -70,20 +70,8 @@ jobs:
             cgo: "0"
             tags: production
             asset: subman-windows-arm64.exe
-          - os: macos-15
-            goos: darwin
-            goarch: arm64
-            cgo: "1"
-            tags: production
-            asset: subman-darwin-arm64
-          - os: macos-15-intel
-            goos: darwin
-            goarch: amd64
-            cgo: "1"
-            tags: production
-            asset: subman-darwin-amd64
     runs-on: ${{ matrix.os }}
-    steps:
+    steps: &build-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -153,12 +141,38 @@ jobs:
           path: ${{ matrix.asset }}
           if-no-files-found: error
 
+  # The macOS window needs cgo and Apple's SDK, so it builds on Mac runners.
+  # They can queue for minutes. A job of their own keeps publish from waiting.
+  build-macos:
+    needs: test
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            goos: darwin
+            goarch: arm64
+            cgo: "1"
+            tags: production
+            asset: subman-darwin-arm64
+          - os: macos-15-intel
+            goos: darwin
+            goarch: amd64
+            cgo: "1"
+            tags: production
+            asset: subman-darwin-amd64
+    runs-on: ${{ matrix.os }}
+    steps: *build-steps
+
   publish:
     needs: build
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          pattern: subman-{linux,windows}-*
           path: dist
           merge-multiple: true
       - name: checksums
@@ -177,3 +191,31 @@ jobs:
             --title "${GITHUB_REF_NAME}" \
             --generate-notes \
             --verify-tag
+
+  # Adds the macOS programs to the published release. SHA256SUMS goes last:
+  # until it lists a program, `subman update` refuses to install that program.
+  # --clobber lets a failed run be repeated.
+  publish-macos:
+    needs: [publish, build-macos]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: subman-*
+          path: dist
+          merge-multiple: true
+      - name: checksums
+        run: |
+          set -eu
+          cd dist
+          sha256sum subman-* > SHA256SUMS
+          cat SHA256SUMS
+      - name: add the macOS programs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh release upload "${GITHUB_REF_NAME}" dist/subman-darwin-* \
+            --repo "${GITHUB_REPOSITORY}" --clobber
+          gh release upload "${GITHUB_REF_NAME}" dist/SHA256SUMS \
+            --repo "${GITHUB_REPOSITORY}" --clobber
