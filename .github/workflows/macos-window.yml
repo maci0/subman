@@ -80,6 +80,7 @@ jobs:
           chmod +x "window-test-$ARCH"
           "./window-test-$ARCH" -test.v -test.timeout 5m
       - name: start subman
+        if: ${{ !cancelled() }}
         run: |
           set -eu
           chmod +x "subman-darwin-$ARCH"

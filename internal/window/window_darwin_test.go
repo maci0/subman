@@ -157,8 +157,12 @@ func TestWindow(t *testing.T) {
 		}); got < 11.9/255 || got > 12.1/255 {
 			t.Errorf("background blue %v", got)
 		}
-		if got := eval(t, `innerWidth`); got != "1280" {
-			t.Errorf("page is %s wide", got)
+		// AppKit fits the window to a screen narrower than it asks for.
+		screen := onMain(func() nsRect {
+			return objc.Send[nsRect](shown.win.Send(sel("screen")), sel("visibleFrame"))
+		})
+		if got, want := eval(t, `innerWidth`), fmt.Sprint(min(1280, screen.Width)); got != want {
+			t.Errorf("page is %s wide, want %s on a screen %v wide", got, want, screen.Width)
 		}
 	})
 
