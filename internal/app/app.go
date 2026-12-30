@@ -24,7 +24,6 @@ import (
 	"github.com/maci0/subman/internal/store"
 	"github.com/maci0/subman/internal/update"
 	"github.com/maci0/subman/internal/version"
-	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 // Version is the release the window reports. main sets it from its own
@@ -33,14 +32,14 @@ import (
 // no longer is.
 var Version = version.Release
 
-// App is the bound Wails object.
+// App is the object the page calls: bound by Wails, or by internal/window.
 type App struct {
-	// ctx is published by Startup and read by the bound methods, which Wails
-	// runs on other goroutines. An atomic keeps that publication a happens-
-	// before; a plain field would be a data race on the first call after open.
-	ctx  atomic.Value // context.Context
-	root *store.Root
-	mu   sync.Mutex
+	// window is published by Attach and read by the bound methods, which run
+	// on other goroutines. An atomic keeps that publication a happens-before;
+	// a plain field would be a data race on the first call after open.
+	window atomic.Pointer[Window]
+	root   *store.Root
+	mu     sync.Mutex
 
 	// loginMu guards the one sign-in that may be in progress.
 	loginMu       sync.Mutex
@@ -52,17 +51,6 @@ type App struct {
 
 func New(root *store.Root) *App {
 	return &App{root: root}
-}
-
-func (a *App) Startup(ctx context.Context) {
-	a.ctx.Store(ctx)
-}
-
-// runtimeCtx is the context Startup published, or nil before it has run,
-// which is every call from the CLI.
-func (a *App) runtimeCtx() context.Context {
-	ctx, _ := a.ctx.Load().(context.Context)
-	return ctx
 }
 
 func (a *App) Overview() (model.Overview, error) {
@@ -371,13 +359,15 @@ type ProviderInfo struct {
 // PickCredential opens the native file dialog at startAt's directory and
 // returns the chosen path, or "" when the operator cancelled.
 func (a *App) PickCredential(startAt string) (string, error) {
-	opts := runtime.OpenDialogOptions{Title: "Credential file", ShowHiddenFiles: true}
-	if dir := filepath.Dir(startAt); filepath.IsAbs(dir) {
-		if st, err := os.Stat(dir); err == nil && st.IsDir() {
-			opts.DefaultDirectory = dir
-		}
+	w := a.shown()
+	if w == nil {
+		return "", errors.New("no window to show a file dialog in")
 	}
-	return runtime.OpenFileDialog(a.runtimeCtx(), opts)
+	dir := filepath.Dir(startAt)
+	if st, err := os.Stat(dir); !filepath.IsAbs(dir) || err != nil || !st.IsDir() {
+		dir = ""
+	}
+	return w.OpenFile("Credential file", dir)
 }
 
 // LoginStart is what the operator needs to finish a sign-in in the browser.
@@ -434,8 +424,8 @@ func (a *App) beginLogin(provider model.Provider, owner string) (LoginStart, err
 	}
 	a.login, a.loginProvider, a.loginOwner = login, provider, owner
 	a.loginMu.Unlock()
-	if ctx := a.runtimeCtx(); ctx != nil {
-		runtime.BrowserOpenURL(ctx, login.URL)
+	if w := a.shown(); w != nil {
+		w.OpenURL(login.URL)
 	}
 	return LoginStart{URL: login.URL, UserCode: login.UserCode}, nil
 }
@@ -724,8 +714,8 @@ func (a *App) Poll() (model.Overview, error) {
 		if err := a.StoreReading(p.acc, p.reading); err != nil {
 			stored = append(stored, fmt.Errorf("%s: %w", p.acc.Name, err))
 		}
-		if ctx := a.runtimeCtx(); ctx != nil {
-			runtime.EventsEmit(ctx, "polled", p.acc.ID)
+		if w := a.shown(); w != nil {
+			w.Emit("polled", p.acc.ID)
 		}
 	}
 	if err := errors.Join(stored...); err != nil {

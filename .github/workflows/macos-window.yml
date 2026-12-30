@@ -1,0 +1,98 @@
+name: macOS window
+
+# The macOS programs built on Linux without cgo, started on real Macs. Only a
+# change to the window runs this, so other pull requests do not wait for a Mac.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/macos-window.yml
+      - go.mod
+      - main*.go
+      - internal/window/**
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+      - run: bun install --frozen-lockfile
+        working-directory: frontend
+      - run: bun run build
+        working-directory: frontend
+      - name: compile
+        env:
+          GOTOOLCHAIN: local
+          CGO_ENABLED: "0"
+          GOOS: darwin
+        run: |
+          set -eu
+          for arch in arm64 amd64; do
+            GOARCH=$arch go build -buildvcs=false -trimpath -tags production -buildmode=pie \
+              -ldflags "-s -w" -o "out/subman-darwin-$arch" .
+            GOARCH=$arch go test -c -o "out/window-test-$arch" ./internal/window
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-programs
+          path: out
+          if-no-files-found: error
+
+  start:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            arch: arm64
+          - os: macos-15-intel
+            arch: amd64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    env:
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: macos-programs
+      - name: signature
+        if: matrix.arch == 'arm64'
+        run: |
+          chmod +x subman-darwin-arm64
+          codesign --verify --strict --verbose=2 subman-darwin-arm64
+          codesign -dv subman-darwin-arm64 2>&1 | tee signature.txt
+          grep -q 'Signature=adhoc' signature.txt
+      - name: window tests
+        run: |
+          chmod +x "window-test-$ARCH"
+          "./window-test-$ARCH" -test.v -test.timeout 5m
+      - name: start subman
+        if: ${{ !cancelled() }}
+        run: |
+          set -eu
+          chmod +x "subman-darwin-$ARCH"
+          SUBMAN_DATA="$RUNNER_TEMP/data" "./subman-darwin-$ARCH" > subman.log 2>&1 &
+          pid=$!
+          sleep 10
+          screencapture -x "window-$ARCH.png"
+          cat subman.log
+          kill "$pid" # fails when subman has already ended
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: window-${{ matrix.arch }}
+          path: window-${{ matrix.arch }}.png
+          if-no-files-found: ignore
