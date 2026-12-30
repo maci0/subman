@@ -536,6 +536,6 @@ Differences from the Wails window: the zoom button is enabled, a link in the pag
 
 Verified: Linux builds `darwin/arm64` and `darwin/amd64` with `CGO_ENABLED=0`; the arm64 file carries a code signature. On a `macos-15-intel` runner the Linux-built tests opened a real window and passed: calls, errors, events, a refused frame, links, minimum size, colour, copy and paste shortcuts, a cancelled file dialog, closing, and quitting. The Linux-built program started there and drew the board. On Linux: `go vet` and `go test` with `webkit2_41`, 20 s of fuzzing the message parser, `bun test`, `bun run build`, and the Wails window under Xvfb.
 
-On a `macos-15` Apple silicon runner macOS accepts the ad hoc signature of the arm64 file, and the window tests passed except one: the page was 1024 pixels wide, not 1280. That test now compares the page with the width of the screen it is on.
+On a `macos-15` Apple silicon runner macOS accepts the ad hoc signature of the arm64 file, the same window tests passed, and the Linux-built program started and drew the board. Its screen is 1024 pixels wide, so AppKit makes the window narrower than 1280, and the test compares the page with the screen.
 
-Not verified: the whole program on an Apple silicon Mac, choosing a file, a sign-in, full screen, light and dark switching, and a Mac outside CI. `docs/macos-window-check.md` lists the manual steps that come before the release build changes.
+Not verified: choosing a file, a sign-in, full screen, light and dark switching, and a Mac outside CI. `docs/macos-window-check.md` lists the manual steps that come before the release build changes.
