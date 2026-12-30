@@ -54,7 +54,7 @@ Notifications and the light or dark startup frame are Linux only.
 
 ## Install
 
-A tagged push publishes `subman-linux-amd64`, `subman-linux-arm64`, `subman-darwin-amd64`, `subman-darwin-arm64`, `subman-windows-amd64.exe`, and `subman-windows-arm64.exe`, plus `SHA256SUMS`. `subman update` installs the asset for the machine it is running on after the digest matches.
+A tagged push publishes `subman-linux-amd64`, `subman-linux-arm64`, `subman-darwin-amd64`, `subman-darwin-arm64`, `subman-windows-amd64.exe`, and `subman-windows-arm64.exe`, plus `SHA256SUMS`. The Linux and Windows files are published first; the macOS files are added to the same release when their runners finish, and until then `subman update` on a Mac reports that the release has no file for it. `subman update` installs the asset for the machine it is running on after the digest matches.
 
 To build it here: Go 1.27.3, bun 1.5.0, and WebKitGTK 4.1. A newer Go is
 not what the release is built with: `GOTOOLCHAIN=go1.27.3` selects the
